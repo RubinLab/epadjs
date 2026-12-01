@@ -1048,7 +1048,7 @@ class App extends Component {
           else {
             console.log('[Auth] init login-required');
             keycloak
-              .init({ onLoad: "login-required" })
+              .init({ onLoad: "login-required", checkLoginIframe: false })
               .then((authenticated) => {
                 console.log('[Auth] login-required resolved authenticated=%s', authenticated);
                 if (authenticated)
