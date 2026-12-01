@@ -808,13 +808,11 @@ class App extends Component {
     const { search } = this.props.location;
     let args = sessionStorage.getItem("args");
     if (search && !args) args = search.split("?arg=")[1];
-    console.log('[getArguments] search:', search, '| parsed args:', args);
     return args;
   };
 
   handleArgs = async (args) => {
     this.setState({ loading: true, freeze: 'none', teachingLoading: true });
-    console.log('[handleArgs] raw args:', args, '| apiUrl:', http.apiUrl(), '| full url:', http.apiUrl() + '/decryptandgrantaccess?arg=' + args);
     const { data } = await decryptAndGrantAccess(args);
     const { API_KEY, seriesArray, user, patientID, studyUID, projectID } = data;
     const { openSeries } = this.props;
