@@ -42,6 +42,8 @@ import {
   annotationsLoadingError,
   setSeriesData,
   setPageOrderSeries,
+  clearPageOrderSeries,
+  clearMammogramSeries,
   storeAimSelectionAll
 } from "./components/annotationsList/action";
 import Worklist from "./components/sideBar/sideBarWorklist";
@@ -910,7 +912,7 @@ class App extends Component {
     // display view's PREV/NEXT can paginate the remaining pages.
     const hasPageOrder = significantSeries.length > 0 &&
       significantSeries.some(s => s.pageOrder != null);
-    if (hasPageOrder && !worklistID) {
+    if (hasPageOrder) {
       this.props.dispatch(setPageOrderSeries(significantSeries));
       const pageOne = significantSeries
         .filter(s => s.pageOrder === 1)
@@ -926,7 +928,11 @@ class App extends Component {
     if (!force && !this.hasEnoughViewports(seriesArr) && !worklistID) return;
     //add serie to the grid
     const promiseArr = [];
-    if (worklistID) this.props.dispatch(clearGrid());
+    if (worklistID) {
+      this.props.dispatch(clearGrid());
+      this.props.dispatch(clearPageOrderSeries());
+      this.props.dispatch(clearMammogramSeries());
+    }
     for (let serie of seriesArr) {
       // optional clear grid
       // if (worklistID) this.props.dispatch(clearGrid());
@@ -1002,36 +1008,54 @@ class App extends Component {
           });
         }).catch((err) => reject(err));
       } else if (authMode !== "external") {
-        const keycloak = Keycloak(
-          JSON.parse(sessionStorage.getItem("keycloakJson"))
-        );
+        const keycloakJson = JSON.parse(sessionStorage.getItem("keycloakJson"));
+        const keycloak = Keycloak(keycloakJson);
         const pkce = sessionStorage.getItem("pkce");
         const sso = sessionStorage.getItem("sso");
+        console.log('[Auth] mode=keycloak sso=%s pkce=%s url=%s realm=%s client=%s',
+          sso, pkce, keycloakJson && keycloakJson.url, keycloakJson && keycloakJson.realm, keycloakJson && keycloakJson.clientId);
         getAuthUser = new Promise((resolve, reject) => {
           if (sso && sso === 'true') {
+            console.log('[Auth] init check-sso');
             keycloak
-              .init({ onLoad: "check-sso", checkLoginIframeInterval: 1, ...(pkce && pkce === "true" ? { pkceMethod: 'S256' } : {}) })
+              .init({ onLoad: "check-sso", checkLoginIframe: false, checkLoginIframeInterval: 1, ...(pkce && pkce === "true" ? { pkceMethod: 'S256' } : {}) })
               .then((authenticated) => {
+                console.log('[Auth] check-sso resolved authenticated=%s', authenticated);
                 if (authenticated)
                   keycloak
                     .loadUserInfo()
                     .then((userInfo) => {
+                      console.log('[Auth] userInfo loaded', userInfo);
                       resolve({ userInfo, keycloak, authenticated });
                     })
                     .catch((err) => reject(err));
-                else
+                else {
+                  console.log('[Auth] not authenticated — calling keycloak.login()');
                   keycloak.login();
+                }
               })
-              .catch((err) => reject(err));
+              .catch((err) => {
+                const msg = (err && err.error) ? err.error : String(err);
+                console.error('[Auth] check-sso init error:', err);
+                if (msg.includes('3rd party') || msg.includes('third party')) {
+                  console.warn('[Auth] 3rd-party check timed out — falling back to keycloak.login()');
+                  keycloak.login();
+                } else {
+                  reject(err);
+                }
+              });
           }
           else {
+            console.log('[Auth] init login-required');
             keycloak
-              .init({ onLoad: "login-required" })
+              .init({ onLoad: "login-required", checkLoginIframe: false })
               .then((authenticated) => {
+                console.log('[Auth] login-required resolved authenticated=%s', authenticated);
                 if (authenticated)
                   keycloak
                     .loadUserInfo()
                     .then((userInfo) => {
+                      console.log('[Auth] userInfo loaded', userInfo);
                       resolve({ userInfo, keycloak, authenticated });
                     })
                     .catch((err) => reject(err));
