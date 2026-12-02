@@ -19,7 +19,7 @@ const store = createStore(
 
 /* eslint-enable */
 createRoot(document.getElementById("root")).render(
-  <BrowserRouter basename={`${process.env.REACT_APP_BASE_URL}`}>
+  <BrowserRouter basename={process.env.REACT_APP_BASE_URL || ""}>
     <Provider store={store}>
       <App />
     </Provider>
