@@ -58,6 +58,7 @@ class DownloadModal extends React.Component {
   };
 
   handleStudyDownload = () => {
+    if (!this.props.admin) return;
     const { selectedStudies, pid } = this.props;
     const bodyArr = selectedStudies.map(el => ({
       study: el.studyUID,
@@ -191,6 +192,7 @@ class DownloadModal extends React.Component {
     Object.values(this.state.checkedSeries).reduce((n, s) => n + s.size, 0);
 
   handleSeriesDownload = () => {
+    if (!this.props.admin) return;
     const { selectedStudies, pid } = this.props;
     const { checkedSeries, loadedSeries } = this.state;
     const bodyArr = [];
@@ -306,7 +308,7 @@ class DownloadModal extends React.Component {
   };
 
   render() {
-    const { show, selectedStudies } = this.props;
+    const { show, selectedStudies, admin } = this.props;
     const { studyExpanded, aimExpanded, seriesExpanded, summary, aim, seg } = this.state;
 
     const studies = selectedStudies || [];
@@ -341,7 +343,8 @@ class DownloadModal extends React.Component {
         </Modal.Header>
 
         <Modal.Body className="notification-modal dm-body">
-          {/* Study Download */}
+          {/* Study Download (DICOM) - global admins only */}
+          {admin && (
           <div
             className={`dm-section${studyExpanded ? " dm-section--expanded" : ""}`}
           >
@@ -398,10 +401,11 @@ class DownloadModal extends React.Component {
               </div>
             )}
           </div>
+          )}
 
           {/* AIM Download */}
           <div
-            className={`dm-section${aimExpanded ? " dm-section--expanded" : ""}`}
+            className={`dm-section${admin ? "" : " dm-section--last"}${aimExpanded ? " dm-section--expanded" : ""}`}
           >
             <div className="dm-section__row">
               <button
@@ -453,7 +457,8 @@ class DownloadModal extends React.Component {
             )}
           </div>
 
-          {/* Series Download */}
+          {/* Series Download (DICOM) - global admins only */}
+          {admin && (
           <div
             className={`dm-section dm-section--last${seriesExpanded ? " dm-section--expanded" : ""}`}
           >
@@ -489,6 +494,7 @@ class DownloadModal extends React.Component {
               </div>
             )}
           </div>
+          )}
         </Modal.Body>
       </Modal>
     );
@@ -500,6 +506,7 @@ DownloadModal.propTypes = {
   selectedStudies: PropTypes.array,
   pid: PropTypes.string,
   showingPHI: PropTypes.bool,
+  admin: PropTypes.bool,
   onCancel: PropTypes.func.isRequired,
   onSubmit: PropTypes.func.isRequired,
   onDownloadStart: PropTypes.func,
