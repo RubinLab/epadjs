@@ -3731,6 +3731,26 @@ class DisplayView extends Component {
     return map;
   };
 
+  /**
+   * The ordered series the user can currently navigate in the display grid, so
+   * the Layout modal can mirror exactly what is on screen (and across Prev/Next
+   * pages) rather than rebuilding the grid from backend significance alone. This
+   * matters when series descriptions are missing and seriesNo collide, which make
+   * the series indistinguishable in the modal's unordered list.
+   *
+   * Returns null when pageOrder navigation is active — in that case the saved
+   * pageOrder/significanceOrder layout is authoritative and the modal rebuilds it
+   * from that (the display is driven by the same data, so they already match).
+   */
+  buildLiveGridSeries = () => {
+    if (this.isPageOrderNav()) return null;
+    const { series, mammogramSeries } = this.props;
+    // Mammogram pagination: the full list in navigation order (page N = the
+    // Nth chunk). Otherwise the currently open viewports (the single page).
+    const source = mammogramSeries && mammogramSeries.length > 0 ? mammogramSeries : series;
+    return (source || []).filter(Boolean);
+  };
+
   // --- End Save Image Status ---
 
   openNextWLStudy = async (worklistID, studyUID) => {
@@ -4094,6 +4114,7 @@ class DisplayView extends Component {
               subjectUID={active.patientID}
               studyUID={active.studyUID}
               liveDisplayStates={this.buildLiveDisplayStateMap()}
+              liveGridSeries={this.buildLiveGridSeries()}
             />
           );
         })()}
