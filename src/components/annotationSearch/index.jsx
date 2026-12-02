@@ -2148,6 +2148,7 @@ const AnnotationSearch = (props) => {
         onDownloadEnd={() => setDownloading(false)}
         pid={selectedProject}
         showingPHI={props.showingPHI}
+        admin={props.admin}
         selectedStudies={(() => {
           const studyMap = {};
           const addAnn = (ann) => {

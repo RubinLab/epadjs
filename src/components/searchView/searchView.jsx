@@ -696,6 +696,18 @@ class SearchView extends Component {
       selectedStudies.length ||
       selectedSeries.length;
     if (selected) {
+      // DICOM (subject/study/series) download is restricted to global admins
+      if (!this.props.admin) {
+        toast.info("Only admins can download DICOM images", {
+          position: "top-right",
+          autoClose: 5000,
+          hideProgressBar: false,
+          closeOnClick: true,
+          pauseOnHover: true,
+          draggable: true,
+        });
+        return;
+      }
       const { pid } = this.props;
       let bodyArr = [];
       let fileName = "downloaded_items";
