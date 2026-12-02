@@ -633,15 +633,17 @@ th {
 .tf-ai-panel {
   flex: 1;
   min-width: 0;
-  background-color: #2c3a4a;
-  border-radius: 6px;
-  border-top: 3px solid #4a9bb4;
+  background-color: #4d4d4d;
+  border: 1px solid #888;
+  border-top: 3px solid #e6cd7e;
+  border-radius: 7px;
   overflow: hidden;
 }
 
 .tf-ai-panel-header {
-  background-color: #243040;
-  color: #4a9bb4;
+  background-color: #555;
+  color: #eaddb2;
+  border-bottom: 1px solid #666;
   font-size: 0.85rem;
   font-weight: 600;
   letter-spacing: 0.05em;
@@ -668,13 +670,13 @@ th {
   gap: 0.6rem;
   margin-top: 0.8rem;
   padding-top: 0.7rem;
-  border-top: 1px solid #3a5060;
+  border-top: 1px solid #666;
 }
 
 .tf-label {
   display: block;
   font-size: 0.85rem;
-  color: #8fc8dc;
+  color: #eaddb2;
   margin-bottom: 0.25rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -682,12 +684,21 @@ th {
 
 .tf-model-select {
   width: 100%;
-  background-color: #1e2d3a;
+  background-color: #333;
   color: #ccc;
-  border: 1px solid #4a9bb4;
-  border-radius: 4px;
+  border: 1px solid #888;
+  border-radius: 7px;
   padding: 0.35rem 0.5rem;
   font-size: 0.9rem;
+}
+
+.tf-model-select:focus {
+  outline: none;
+  border-color: #e6cd7e;
+}
+
+.tf-ai-panel input[type="checkbox"] {
+  accent-color: #e6cd7e;
 }
 
 .tf-ai-series-list {
@@ -701,9 +712,9 @@ th {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background-color: #1e2d3a;
-  border: 1px solid #4a9bb4;
-  border-radius: 4px;
+  background-color: #555;
+  border: 1px solid #888;
+  border-radius: 7px;
   padding: 0.25rem 0.5rem;
   font-size: 0.82rem;
   color: #ccc;
@@ -720,7 +731,7 @@ th {
 .tf-ai-series-tag-remove {
   background: none;
   border: none;
-  color: #4a9bb4;
+  color: #e6cd7e;
   font-size: 1.1rem;
   line-height: 1;
   cursor: pointer;
@@ -730,6 +741,32 @@ th {
 
 .tf-ai-series-tag-remove:hover {
   color: #e06c75;
+}
+
+/* "Save TF, Open Case and Run AI" button — match the download modal's primary
+   download button (.dm-btn-primary). Scoped to the panel so the shared
+   .modal-button (globally red) is only overridden here. */
+.tf-ai-panel .modal-button {
+  background-color: #e6cd7e;
+  color: #211b08;
+  border: 1px solid #eaddb2;
+  border-radius: 7px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 5px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tf-ai-panel .modal-button:hover:not(:disabled) {
+  background-color: #f0d97a;
+}
+
+.tf-ai-panel .modal-button:disabled {
+  background-color: #555;
+  color: #888;
+  border: 1px solid #666;
+  cursor: not-allowed;
 }
 
 .tf-narrative-label {
