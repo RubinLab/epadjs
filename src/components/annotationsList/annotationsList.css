@@ -502,11 +502,11 @@ th {
 
 #series-modal {
   background-color: #555555;
-  width: 40% !important;
+  width: 60% !important;
   max-width: none !important;
   position: absolute;
   top: 20%;
-  left: 30%;
+  left: 20%;
   border: 2px solid grey;
   z-index: 100;
 }
@@ -515,11 +515,13 @@ th {
   background-color: #666 !important;
   border: none !important;
   height: 2.5rem;
+  padding: 0.5rem;
 }
 
 .select-serie-title {
   color: #d3d3d3 !important;
   font-size: 1.2rem !important;
+  padding: 0.5rem;
 }
 
 .select-serie-body {
@@ -535,13 +537,65 @@ th {
 
 .modal-button {
   margin: 0.2rem;
+  background: red;
 }
 
-.field-grid {
-  display: grid;
-  grid-template-columns: 49% 49%;
-  gap: 1em 1em;
-  grid-auto-flow: row;
+.tf-form-layout {
+  display: flex;
+  flex-direction: row;
+  gap: 1rem;
+  align-items: stretch;
+}
+
+.tf-narrative-col {
+  flex: 2;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tf-narrative-col .tf-narrative-textarea {
+  flex: 1;
+}
+
+.tf-dropdowns-col {
+  flex: 3;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.tf-dropdowns-col input,
+.tf-dropdowns-col select,
+.tf-dropdowns-col textarea {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* The AimEditor parks a <div class="comment"> (containing a <label>Narrative</label>)
+   and a bare commentDiv (containing an 8rem textarea) inside whichever teaching div
+   is processed last before moving them to the hidden accordion1. If the move is
+   delayed or the execution order leaves them behind, they create blank space.
+   The modal has its own Narrative textarea so both are safe to suppress here. */
+#anatomy .comment,
+#diagnosis .comment,
+#speciality .comment,
+#anatomy .requiredcomment,
+#diagnosis .requiredcomment,
+#speciality .requiredcomment {
+  display: none;
+}
+
+/* AnatomicEntity() in parseClass.js unconditionally appends an empty <label>
+   to the content div (parentDiv = #AnatomyCore). It has no text, class or id
+   but takes up line-height space. Hide it across all three teaching field
+   content divs to be safe. */
+#anatomy .content > label:empty,
+#diagnosis .content > label:empty,
+#speciality .content > label:empty {
+  display: none;
 }
 
 .max-series {
@@ -564,6 +618,139 @@ th {
   font-size: 1rem;
   margin: 0.3rem 0.3rem 0.9rem 0.3rem;
 }
+
+.tf-bottom-split {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.tf-series-panel {
+  flex: 1;
+  min-width: 0;
+}
+
+.tf-ai-panel {
+  flex: 1;
+  min-width: 0;
+  background-color: #2c3a4a;
+  border-radius: 6px;
+  border-top: 3px solid #4a9bb4;
+  overflow: hidden;
+}
+
+.tf-ai-panel-header {
+  background-color: #243040;
+  color: #4a9bb4;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  padding: 0.4rem 0.7rem;
+  text-transform: uppercase;
+}
+
+.tf-ai-panel-body {
+  padding: 1rem;
+}
+
+.tf-run-ai-label {
+  display: flex;
+  align-items: center;
+  font-size: 1rem;
+  cursor: pointer;
+  color: #ccc;
+  margin-bottom: 0;
+}
+
+.tf-ai-collapsible {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.8rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid #3a5060;
+}
+
+.tf-label {
+  display: block;
+  font-size: 0.85rem;
+  color: #8fc8dc;
+  margin-bottom: 0.25rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.tf-model-select {
+  width: 100%;
+  background-color: #1e2d3a;
+  color: #ccc;
+  border: 1px solid #4a9bb4;
+  border-radius: 4px;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.9rem;
+}
+
+.tf-ai-series-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.3rem;
+}
+
+.tf-ai-series-tag {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background-color: #1e2d3a;
+  border: 1px solid #4a9bb4;
+  border-radius: 4px;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.82rem;
+  color: #ccc;
+}
+
+.tf-ai-series-tag-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-right: 0.4rem;
+}
+
+.tf-ai-series-tag-remove {
+  background: none;
+  border: none;
+  color: #4a9bb4;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.tf-ai-series-tag-remove:hover {
+  color: #e06c75;
+}
+
+.tf-narrative-label {
+  color: #ccc;
+  font-size: 0.9rem;
+  padding-top: 0.5rem;
+  padding-bottom: 0.2rem;
+}
+
+.tf-narrative-textarea {
+  width: 100%;
+  min-height: 7rem;
+  height: 100%;
+  background-color: #555;
+  color: #ccc;
+  border: 1px solid #888;
+  padding: 0.3rem;
+  font-size: 0.9rem;
+  resize: vertical;
+}
+
 
 .other-annotations {
   background-color: #222 !important;

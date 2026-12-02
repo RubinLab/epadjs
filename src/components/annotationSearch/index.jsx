@@ -25,6 +25,7 @@ import { BsEyeFill } from "react-icons/bs";
 import {
   AiOutlineSortAscending,
   AiOutlineSortDescending,
+  AiOutlineRobot,
 } from "react-icons/ai";
 import ReactTooltip from "react-tooltip";
 import {
@@ -45,19 +46,22 @@ import {
   storeAimSelectionAll,
   setLastLocation
 } from "../annotationsList/action";
-import AnnotationDownloadModal from "../searchView/annotationDownloadModal";
+import DownloadModal from "./downloadModal";
 import UploadModal from "../searchView/uploadModal";
 import DeleteAlert from "../management/common/alertDeletionModal";
 import {
   getPluginsForProject,
   addPluginsToQueue,
   runPluginsQueue,
+  getRunningPlugins,
 } from "../../services/pluginServices";
+import { getSeries } from "../../services/seriesServices";
 import TeachingFilters from "./TeachingFilters.jsx";
 import AddToWorklist from "../searchView/addWorklist";
 import Projects from "../searchView/addToProject";
 import Spinner from "react-bootstrap/Spinner";
 import SeriesModal from "../annotationsList/selectSerieModal";
+import RunAIModal from "./RunAIModal";
 import WarningModal from "../common/warningModal";
 import ConfirmationModal from "../common/confirmationModal";
 import { COMP_MODALITIES as compModality } from "../../constants.js";
@@ -162,7 +166,8 @@ const AnnotationSearch = (props) => {
   const [selectedPluginDbId, setSelectedPluginDbId] = useState(-1);
   const [showRunPluginButton, setShowRunPluginButton] = useState(false);
   // cavit
-
+  
+  const [aiRunning, setAiRunning] = useState(false);
   const [firstRun, setFirstRun] = useState(true);
   const [selectedSubs, setSelectedSubs] = useState([]);
   const [selectedMods, setSelectedMods] = useState([]);
@@ -181,6 +186,10 @@ const AnnotationSearch = (props) => {
   const [showWarning, setShowWarning] = useState(false);
   const [showDownloadAll, setShowDownloadAll] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [showRunAIModal, setShowRunAIModal] = useState(false);
+  const [runAISeriesList, setRunAISeriesList] = useState([]);
+  const [runAIDecrArgs, setRunAIDecrArgs] = useState(null);
   const [seriesList, setSeriesList] = useState([]);
   const [encArgs, setEncArgs] = useState("");
   const [decrArgs, setDecrArgs] = useState("");
@@ -359,6 +368,18 @@ const AnnotationSearch = (props) => {
       );
     };
   }, [handleTeachingFilesModal]);
+
+  useEffect(() => {
+    const checkAIRunning = async () => {
+      try {
+        const running = await getRunningPlugins();
+        setAiRunning(running.length > 0);
+      } catch {}
+    };
+    checkAIRunning();
+    const interval = setInterval(checkAIRunning, 10000);
+    return () => clearInterval(interval);
+  }, []);
 
   const useDebouncedEffect = (effect, deps, delay) => {
     useEffect(() => {
@@ -1362,6 +1383,49 @@ const AnnotationSearch = (props) => {
     clearAllTeachingFilers();
   };
 
+  const handleRunAIClick = async () => {
+    const studyMap = {};
+    const addAnn = (ann) => {
+      if (!ann || !ann.studyUID) return;
+      if (!studyMap[ann.studyUID]) {
+        studyMap[ann.studyUID] = {
+          studyUID: ann.studyUID,
+          patientID: ann.subjectID,
+          projectID: ann.projectID,
+        };
+      }
+    };
+    Object.values(props.selectedAnnotations || {}).forEach(addAnn);
+    Object.values(props.multipageAimSelection || {}).forEach((page) =>
+      Object.values(page).forEach(addAnn)
+    );
+
+    const uniqueStudies = Object.values(studyMap);
+
+    if (uniqueStudies.length === 0) {
+      toast.warn("Select a study to run AI model on", { position: "top-right" });
+      return;
+    }
+    if (uniqueStudies.length > 1) {
+      toast.warn("Select a single study for AI run", { position: "top-right" });
+      return;
+    }
+
+    const { studyUID, patientID, projectID } = uniqueStudies[0];
+    try {
+      let { data: series } = await getSeries(projectID, patientID, studyUID, false);
+      if (!series || series.length === 0) {
+        ({ data: series } = await getSeries(projectID, patientID, studyUID, true));
+      }
+      setRunAISeriesList([series || []]);
+      setRunAIDecrArgs({ projectID, patientID, studyUID });
+      setShowRunAIModal(true);
+    } catch (err) {
+      console.error("[RunAI] getSeries failed:", err);
+      toast.error("Failed to fetch series for the selected study.", { position: "top-right" });
+    }
+  };
+
   const selectAll = (checked) => {
     setAllSelected(checked);
   }
@@ -1408,8 +1472,8 @@ const AnnotationSearch = (props) => {
     const { searchTableIndex } = props;
     const pageData = data.slice(searchTableIndex * pageSize, (searchTableIndex + 1) * pageSize);
     const map =  checked ? pageData.reduce((all, item, i) => {
-      const { aimID, name, subjectID, studyUID, seriesUID } = item;
-      all[aimID] = { aimID, name, subjectID, studyUID, seriesUID };
+      const { aimID, name, subjectID, studyUID, seriesUID, patientName, subjectName } = item;
+      all[aimID] = { aimID, name, subjectID, studyUID, seriesUID, patientName: patientName || subjectName };
       return all;
     }, {}) : {};
     props.dispatch(storeAimSelectionAll(checked, map, searchTableIndex));
@@ -1648,6 +1712,15 @@ const AnnotationSearch = (props) => {
             <button
               type="button"
               className="btn btn-sm"
+              onClick={handleRunAIClick}
+            >
+              <AiOutlineRobot />
+              <br />
+              Run AI
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
               onClick={() => {
                 setShowDeleteModal(true);
               }}
@@ -1655,7 +1728,7 @@ const AnnotationSearch = (props) => {
               <BiTrash />
               <br />
               Delete
-            </button>
+            </button>            
           </div>
         {showPlugins && mode !== "teaching" && (
           <div
@@ -1724,9 +1797,20 @@ const AnnotationSearch = (props) => {
             </button>
           </div>
         )}
-          <div style={{ alignContent: 'end', fontSize: '0.8rem', padding: '3.5px 7px'}}>
+          <div style={{ alignContent: 'end', fontSize: '0.8rem', padding: '3.5px 7px', display: 'flex', alignItems: 'center', gap: '12px' }}>
             {`Showing ${rows} results`}
+            {downloading && (
+              <span className="downloading-text" style={{ color: "#eaddb2" }}>Downloading…</span>
+            )}
           </div>
+          {aiRunning && (
+            <div
+              className="ai-running-indicator"
+              style={{ color: '#00cc99', fontSize: '0.8rem', padding: '3.5px 7px', display: 'flex', alignItems: 'center', gap: '6px' }}
+            >
+              ● AI Running
+            </div>
+          )}
         </div>
       </div>
       <table
@@ -2054,18 +2138,39 @@ const AnnotationSearch = (props) => {
         error={explanation.errorMessage}
         show={showDeleteModal}
       />
-      <AnnotationDownloadModal
+      <DownloadModal
         onSubmit={() => {
           setShowDownload(false);
           getFieldSearchResults();
-          //if (mode === 'teaching')
-          //  getFieldSearchResults();
-          //else
-          //  getFieldSearchResults();
         }}
         onCancel={() => setShowDownload(false)}
-        // updateStatus={() => console.log('update status')}
-        projectID={selectedProject}
+        onDownloadStart={() => setDownloading(true)}
+        onDownloadEnd={() => setDownloading(false)}
+        pid={selectedProject}
+        showingPHI={props.showingPHI}
+        selectedStudies={(() => {
+          const studyMap = {};
+          const addAnn = (ann) => {
+            // console.log(ann);
+            if (!ann || !ann.studyUID) return;
+            if (!studyMap[ann.studyUID]) {
+              studyMap[ann.studyUID] = {
+                studyUID: ann.studyUID,
+                patientID: ann.subjectID,
+                patientName: ann.patientName || ann.subjectName,
+                studyDescription: ann.studyDescription,
+                projectID: ann.projectID,
+                annotationNames: [],
+              };
+            }
+            if (ann.name) studyMap[ann.studyUID].annotationNames.push(ann.name);
+          };
+          Object.values(props.selectedAnnotations || {}).forEach(addAnn);
+          Object.values(props.multipageAimSelection || {}).forEach(page =>
+            Object.values(page).forEach(addAnn)
+          );
+          return Object.values(studyMap);
+        })()}
         show={showDownload}
       />
       {showWarning && (
@@ -2087,6 +2192,13 @@ const AnnotationSearch = (props) => {
           button={'Download All'}
           title={"Downloading all"}
           message={`Do you want to download all annotations of the project?`}
+        />
+      )}
+      {showRunAIModal && runAIDecrArgs && (
+        <RunAIModal
+          seriesPassed={runAISeriesList}
+          decrArgs={runAIDecrArgs}
+          onClose={() => setShowRunAIModal(false)}
         />
       )}
     </>
