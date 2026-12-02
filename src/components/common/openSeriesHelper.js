@@ -9,6 +9,7 @@ import {
   clearPageOrderSeries,
   clearMammogramSeries,
 } from '../annotationsList/action';
+import { getSignificantSeries } from '../../services/seriesServices';
 
 /**
  * Returns true when the app is in lite mode AND every series in the filtered
@@ -23,6 +24,62 @@ export const isMammogramStudy = (seriesArray) => {
   const mGVerified = seriesArray.every(s => s.examType?.toUpperCase() === 'MG');
   console.log(' ---> mGVerified', mGVerified)
   return mGVerified;
+};
+
+/**
+ * Shared fallback for teaching files that have NO pageOrder: builds the series
+ * list from significance order so the display view and the Layout modal always
+ * show the same series in the same order.
+ *
+ * Significance can live in two places depending on how old the teaching file is:
+ *   - newer data: each series returned by getSeries carries significanceOrder, or
+ *   - legacy data: significance exists only on the /significantseries endpoint,
+ *     with the series left un-annotated in the getSeries payload.
+ *
+ * Only call this for the no-pageOrder case (pageOrder navigation handles its own
+ * ordering). Returns [] when the study has no significant series at all (e.g. a
+ * genuine mammogram study being viewed, not a teaching file).
+ *
+ * @param {Array}  series    isSupportedModality-filtered series from getSeries
+ * @param {Object} ids       { projectID, patientID, studyUID } for the legacy fetch
+ * @returns {Promise<Array>} significant series sorted by significanceOrder
+ */
+export const getSignificanceOrderedSeries = async (series, { projectID, patientID, studyUID } = {}) => {
+  const bySignificance = (a, b) => (a.significanceOrder || 0) - (b.significanceOrder || 0);
+
+  // Newer data: significanceOrder is already on the fetched series — no network call.
+  const inline = (series || []).filter(s => s && s.significanceOrder != null);
+  if (inline.length > 0) return [...inline].sort(bySignificance);
+
+  // Legacy data: significance lives only on the /significantseries endpoint. This
+  // is a teaching-file concept, so skip the fetch otherwise (avoids an extra call
+  // on every non-teaching study open, which never has significant series).
+  if (sessionStorage.getItem('mode') !== 'teaching') return [];
+  if (!projectID || !patientID || !studyUID) return [];
+  try {
+    const { data } = await getSignificantSeries(projectID, patientID, studyUID);
+    const sigList = Array.isArray(data) ? data : [];
+    if (sigList.length === 0) return [];
+
+    // Merge each significant record with its full getSeries record (by seriesUID)
+    // so the open/display fields are present. The endpoint order is significance
+    // order, so fall back to the index when significanceOrder is absent.
+    const byUID = {};
+    (series || []).forEach(s => { if (s && s.seriesUID) byUID[s.seriesUID] = s; });
+    return sigList
+      .map((sig, i) => ({
+        ...(byUID[sig.seriesUID] || {}),
+        ...sig,
+        projectID,
+        patientID,
+        studyUID,
+        significanceOrder: sig.significanceOrder != null ? sig.significanceOrder : i + 1,
+      }))
+      .sort(bySignificance);
+  } catch (err) {
+    console.error('getSignificanceOrderedSeries error', err);
+    return [];
+  }
 };
 
 /**

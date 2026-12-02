@@ -45,6 +45,7 @@ import {
   setSeriesData,
   setMammogramPage,
   setMammogramSeries,
+  clearMammogramSeries,
   setPageOrder,
   setPageOrderSeries,
   toggleAllOverlays,
@@ -54,7 +55,7 @@ import {
   updateImageId,
   updateSubpath
 } from "../annotationsList/action";
-import { openSeriesInDisplay } from "../common/openSeriesHelper";
+import { openSeriesInDisplay, getSignificanceOrderedSeries } from "../common/openSeriesHelper";
 import { isSupportedModality } from "../../Utils/aid.js";
 import { arrow } from "./Arrow";
 import { bidirectional } from "./Bidirectional";
@@ -3410,6 +3411,13 @@ class DisplayView extends Component {
       const hasPageOrder = significant.length > 0 && significant.some(s => s.pageOrder != null);
       const maxPort = parseInt(sessionStorage.getItem('maxPort'));
 
+      // No pageOrder: build the single-page list from significance order (shared
+      // with the Layout modal and the other open entry points). Resolved before
+      // the batched dispatches below since it may hit the significantseries endpoint.
+      const orderedFallback = hasPageOrder
+        ? null
+        : await getSignificanceOrderedSeries(series, { projectID, patientID, studyUID });
+
       // Batch dispatches so React doesn't render the transient empty-openSeries state
       // (which would trigger <Redirect> back to the search/list view).
       unstable_batchedUpdates(() => {
@@ -3430,16 +3438,24 @@ class DisplayView extends Component {
             series: pageOne.length ? pageOne : significant.slice(0, maxPort),
             existingData: series,
           });
-        } else {
-          this.props.dispatch(setMammogramSeries(series, studyUID));
-          const toDisplay = significant.length > 0
-            ? significant.sort((a, b) => (a.significanceOrder || 0) - (b.significanceOrder || 0))
-            : series.slice(0, maxPort);
+        } else if (orderedFallback && orderedFallback.length > 0) {
+          // Significant series, no pageOrder — single page, Prev/Next disabled.
+          this.props.dispatch(clearMammogramSeries());
           openSeriesInDisplay({
             dispatch: this.props.dispatch,
             navigate: () => {},
             openSeries: [],
-            series: toDisplay,
+            series: orderedFallback,
+            existingData: series,
+          });
+        } else {
+          // Genuine mammogram viewing (no significant series): paginate via Next/Prev.
+          this.props.dispatch(setMammogramSeries(series, studyUID));
+          openSeriesInDisplay({
+            dispatch: this.props.dispatch,
+            navigate: () => {},
+            openSeries: [],
+            series: series.slice(0, maxPort),
             existingData: series,
           });
         }
@@ -3713,6 +3729,26 @@ class DisplayView extends Component {
       map[s.seriesUID] = override;
     });
     return map;
+  };
+
+  /**
+   * The ordered series the user can currently navigate in the display grid, so
+   * the Layout modal can mirror exactly what is on screen (and across Prev/Next
+   * pages) rather than rebuilding the grid from backend significance alone. This
+   * matters when series descriptions are missing and seriesNo collide, which make
+   * the series indistinguishable in the modal's unordered list.
+   *
+   * Returns null when pageOrder navigation is active — in that case the saved
+   * pageOrder/significanceOrder layout is authoritative and the modal rebuilds it
+   * from that (the display is driven by the same data, so they already match).
+   */
+  buildLiveGridSeries = () => {
+    if (this.isPageOrderNav()) return null;
+    const { series, mammogramSeries } = this.props;
+    // Mammogram pagination: the full list in navigation order (page N = the
+    // Nth chunk). Otherwise the currently open viewports (the single page).
+    const source = mammogramSeries && mammogramSeries.length > 0 ? mammogramSeries : series;
+    return (source || []).filter(Boolean);
   };
 
   // --- End Save Image Status ---
@@ -4078,6 +4114,7 @@ class DisplayView extends Component {
               subjectUID={active.patientID}
               studyUID={active.studyUID}
               liveDisplayStates={this.buildLiveDisplayStateMap()}
+              liveGridSeries={this.buildLiveGridSeries()}
             />
           );
         })()}

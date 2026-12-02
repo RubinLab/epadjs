@@ -3,6 +3,7 @@ import Modal from 'react-bootstrap/Modal';
 import { toast } from 'react-toastify';
 import { getSeries } from '../../services/seriesServices';
 import { setSignificantSeries } from '../../services/seriesServices';
+import { getSignificanceOrderedSeries } from '../common/openSeriesHelper';
 import { DISP_MODALITIES } from '../../constants';
 import './SeriesOrderModal.css';
 
@@ -23,7 +24,7 @@ const sortUnordered = (arr) =>
     return (a.seriesDescription || '').localeCompare(b.seriesDescription || '');
   });
 
-export default function SeriesOrderModal({ show, onClose, onSaved, projectID, subjectUID, studyUID, liveDisplayStates }) {
+export default function SeriesOrderModal({ show, onClose, onSaved, projectID, subjectUID, studyUID, liveDisplayStates, liveGridSeries }) {
   const [pages, setPages] = useState([Array(SLOTS).fill(null)]);
   const [unordered, setUnordered] = useState([]);
   const [currentPage, setCurrentPage] = useState(0);
@@ -62,29 +63,61 @@ export default function SeriesOrderModal({ show, onClose, onSaved, projectID, su
         return DISP_MODALITIES.includes(m);
       });
 
-      const ordered = seriesArr.filter(s => s.significanceOrder != null);
-      const unorderedArr = seriesArr.filter(s => s.significanceOrder == null);
+      const hasPageOrder = seriesArr.some(s => s.pageOrder != null);
+      const byUID = {};
+      seriesArr.forEach(s => { if (s && s.seriesUID) byUID[s.seriesUID] = s; });
 
-      // Track which initially-ordered series have a displayState
-      ordered.forEach(s => { if (hasDisplayState(s)) initialWithState.current.add(s.seriesUID); });
+      let pagesArr;
+      let placedUIDs;
 
-      // Build page grid. Series whose significanceOrder overflows a page (e.g. legacy MG
-      // data with significanceOrder 1–8 and no pageOrder) wrap to the next page automatically.
-      const pageMap = {};
-      ordered.forEach(s => {
-        const basePage = Math.max((s.pageOrder != null ? s.pageOrder : 1) - 1, 0);
-        const slotIdx = (s.significanceOrder || 1) - 1;
-        const pageIdx = basePage + Math.floor(slotIdx / SLOTS);
-        const effectiveSlot = slotIdx % SLOTS;
-        if (!pageMap[pageIdx]) pageMap[pageIdx] = Array(SLOTS).fill(null);
-        pageMap[pageIdx][effectiveSlot] = s;
-      });
+      if (!hasPageOrder && Array.isArray(liveGridSeries) && liveGridSeries.length > 0) {
+        // No pageOrder: mirror exactly what the user sees/navigates in the display
+        // grid (the open viewports, plus any further Prev/Next pages), so the series
+        // are recognizable by position even when descriptions are missing and
+        // seriesNo collide. Fill sequentially in navigation order, SLOTS per page.
+        const placed = liveGridSeries
+          .map(s => byUID[s.seriesUID] || s)
+          .filter(s => DISP_MODALITIES.includes((s.examType || s.modality || '').toUpperCase()));
 
-      const maxPage = ordered.length > 0 ? Math.max(...Object.keys(pageMap).map(Number)) : 0;
-      const pagesArr = [];
-      for (let i = 0; i <= maxPage; i++) {
-        pagesArr.push(pageMap[i] || Array(SLOTS).fill(null));
+        pagesArr = [];
+        for (let i = 0; i < placed.length; i += SLOTS) {
+          const page = Array(SLOTS).fill(null);
+          placed.slice(i, i + SLOTS).forEach((s, j) => { page[j] = s; });
+          pagesArr.push(page);
+        }
+        if (pagesArr.length === 0) pagesArr = [Array(SLOTS).fill(null)];
+
+        placedUIDs = new Set(placed.map(s => s.seriesUID));
+        placed.forEach(s => { if (hasDisplayState(s)) initialWithState.current.add(s.seriesUID); });
+      } else {
+        // pageOrder layout (authoritative) or no live grid: rebuild from the saved
+        // significance/page order. getSignificanceOrderedSeries also covers legacy
+        // teaching files whose significance lives only on the significantseries
+        // endpoint (no significanceOrder on the getSeries payload).
+        const ordered = await getSignificanceOrderedSeries(seriesArr, { projectID, patientID: subjectUID, studyUID });
+        ordered.forEach(s => { if (hasDisplayState(s)) initialWithState.current.add(s.seriesUID); });
+
+        // Build page grid. Series whose significanceOrder overflows a page (e.g. legacy MG
+        // data with significanceOrder 1–8 and no pageOrder) wrap to the next page automatically.
+        const pageMap = {};
+        ordered.forEach(s => {
+          const basePage = Math.max((s.pageOrder != null ? s.pageOrder : 1) - 1, 0);
+          const slotIdx = (s.significanceOrder || 1) - 1;
+          const pageIdx = basePage + Math.floor(slotIdx / SLOTS);
+          const effectiveSlot = slotIdx % SLOTS;
+          if (!pageMap[pageIdx]) pageMap[pageIdx] = Array(SLOTS).fill(null);
+          pageMap[pageIdx][effectiveSlot] = s;
+        });
+
+        const maxPage = ordered.length > 0 ? Math.max(...Object.keys(pageMap).map(Number)) : 0;
+        pagesArr = [];
+        for (let i = 0; i <= maxPage; i++) {
+          pagesArr.push(pageMap[i] || Array(SLOTS).fill(null));
+        }
+        placedUIDs = new Set(ordered.map(s => s.seriesUID));
       }
+
+      const unorderedArr = seriesArr.filter(s => !placedUIDs.has(s.seriesUID));
 
       setPages(pagesArr);
       setUnordered(sortUnordered(unorderedArr));

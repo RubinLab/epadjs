@@ -22,7 +22,7 @@ import {
   setPageOrderSeries,
   clearPageOrderSeries,
 } from "../annotationsList/action";
-import { openSeriesInDisplay, isMammogramStudy } from "../common/openSeriesHelper";
+import { openSeriesInDisplay, isMammogramStudy, getSignificanceOrderedSeries } from "../common/openSeriesHelper";
 import "react-table-v6/react-table.css";
 // import "../annotationSearch/annotationSearch.css";
 // import "./flexView.css";
@@ -159,33 +159,34 @@ class FlexView extends React.Component {
       return;
     }
 
-    // Case 3/6: mammogram — load significant series (sorted) if defined, otherwise
-    // the first page in acquisition order; remaining series paginate via NEXT.
-    if (isMammogramStudy(series)) {
-      this.props.dispatch(setMammogramSeries(series, studyUID));
-      const toDisplay = significant.length > 0
-        ? significant.sort((a, b) => (a.significanceOrder || 0) - (b.significanceOrder || 0))
-        : series.slice(0, parseInt(this.maxPort));
+    // No pageOrder: show only the significant series in significance order on a
+    // single page (Prev/Next disabled). Covers both newer data (significanceOrder
+    // inline) and legacy teaching files (significance only on the endpoint).
+    const orderedFallback = await getSignificanceOrderedSeries(series, { projectID, patientID, studyUID });
+    if (orderedFallback.length > 0) {
+      this.props.dispatch(clearMammogramSeries());
       openSeriesInDisplay({
         dispatch: this.props.dispatch,
         navigate: () => this.props.history.push("/display"),
         openSeries: this.props.openSeries,
-        series: toDisplay,
+        series: orderedFallback,
         existingData: series,
+        onGridFull: pending => this.setState({ showSeriesTable: true, series: pending }),
       });
       return;
     }
 
-    // Case 2: significant series without pageOrder, non-mammogram — open directly.
-    if (significant.length > 0) {
-      const toDisplay = significant.sort((a, b) => (a.significanceOrder || 0) - (b.significanceOrder || 0));
+    // Genuine mammogram viewing (no significant series): first page in acquisition
+    // order; remaining series paginate via NEXT.
+    if (isMammogramStudy(series)) {
+      this.props.dispatch(setMammogramSeries(series, studyUID));
+      const toDisplay = series.slice(0, parseInt(this.maxPort));
       openSeriesInDisplay({
         dispatch: this.props.dispatch,
         navigate: () => this.props.history.push("/display"),
         openSeries: this.props.openSeries,
         series: toDisplay,
         existingData: series,
-        onGridFull: pending => this.setState({ showSeriesTable: true, series: pending }),
       });
       return;
     }
