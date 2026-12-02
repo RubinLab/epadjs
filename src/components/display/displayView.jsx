@@ -720,13 +720,14 @@ class DisplayView extends Component {
 
   jumpToAims = () => {
     const { series, seriesAddition } = this.props;
-    const newData = [...this.state.data]; // this should be deepclone
-    series.forEach((serie, i) => {
-      if (serie.aimID && this.state.data[i] && this.state.data[i].stack) {
-        const { imageIds } = this.state.data[i].stack;
+    const newData = this.state.data.map((port, i) => {
+      const serie = series[i];
+      if (serie && serie.aimID && port && port.stack) {
+        const { imageIds } = port.stack;
         const imageIndex = this.getImageIndex(seriesAddition[i], imageIds);
-        newData[i].stack.currentImageIdIndex = imageIndex;
+        return { ...port, stack: { ...port.stack, currentImageIdIndex: parseInt(imageIndex, 10) } };
       }
+      return port;
     });
     this.setState({ data: newData });
   };
@@ -2995,10 +2996,10 @@ class DisplayView extends Component {
   // Don't take the activePort Index from props because store updates late so
   // activePort may be null while the event is triggered
   jumpToImage = (imageIndex, activePortIndex) => {
-    const newData = [...this.state.data];
-    newData[activePortIndex].stack.currentImageIdIndex = parseInt(
-      imageIndex,
-      10
+    const newData = this.state.data.map((port, i) =>
+      i === activePortIndex
+        ? { ...port, stack: { ...port.stack, currentImageIdIndex: parseInt(imageIndex, 10) } }
+        : port
     );
     this.setState({ data: newData });
     this.props.dispatch(clearMultiFrameAimJumpFlags());
