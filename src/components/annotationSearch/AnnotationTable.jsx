@@ -26,9 +26,9 @@ import {
   setPageOrderSeries,
   clearPageOrderSeries,
 } from "../annotationsList/action";
-import { openSeriesInDisplay, isMammogramStudy, isDifferentStudyOpen, requestStudySwitch, resetForNewStudy } from "../common/openSeriesHelper";
+import { openSeriesInDisplay, isMammogramStudy, isDifferentStudyOpen, requestStudySwitch, resetForNewStudy, getSignificanceOrderedSeries } from "../common/openSeriesHelper";
 import { formatDate } from "../flexView/helperMethods";
-import { getSeries, getSignificantSeries } from "../../services/seriesServices";
+import { getSeries } from "../../services/seriesServices";
 import SelectSerieModal from "../annotationsList/selectSerieModal";
 import { isSupportedModality, pseudo } from "../../Utils/aid.js";
 import { COMP_MODALITIES as compModality, teachingFileTempCode } from "../../constants.js";
@@ -519,17 +519,6 @@ function AnnotationTable(props) {
     }
   };
 
-  const getSignificantSeriesData = async (selected) => {
-    try {
-      const { subjectID: patientID, studyUID, projectID } = selected;
-      const { data: seriesArr } = await getSignificantSeries(projectID, patientID, studyUID);
-      return Array.isArray(seriesArr) ? seriesArr : [];
-    } catch (err) {
-      console.error(err);
-      return [];
-    }
-  }
-
   // CHECK
   const displaySeries = async (selected, force = false) => {
     const { subjectID: patientID, studyUID, aimID, projectID, template } = selected;
@@ -593,13 +582,31 @@ function AnnotationTable(props) {
         return;
       }
 
+      // No pageOrder: show only the significant series in significance order on a
+      // single page (Prev/Next disabled). Covers both newer data (significanceOrder
+      // inline) and legacy teaching files (significance only on the endpoint).
+      const orderedFallback = await getSignificanceOrderedSeries(filtered, { projectID, patientID, studyUID });
+      if (orderedFallback.length > 0) {
+        props.dispatch(clearPageOrderSeries());
+        props.dispatch(clearMammogramSeries());
+        setSelected(orderedFallback);
+        openSeriesInDisplay({
+          dispatch: props.dispatch,
+          navigate: props.switchToDisplay,
+          openSeries: gridOpenSeries,
+          series: orderedFallback,
+          aimID,
+          existingData: filtered,
+          onDefer: () => setShowSpinner(false),
+        });
+        return;
+      }
+
       if (isMammogramStudy(filtered)) {
-        // Case 3 (no significant) or Case 6 (significant, no pageOrder, MG).
+        // Genuine mammogram viewing (no significant series): paginate via Next/Prev.
         props.dispatch(clearPageOrderSeries());
         props.dispatch(setMammogramSeries(filtered, studyUID));
-        const toDisplay = significant.length > 0
-          ? significant.sort((a, b) => (a.significanceOrder || 0) - (b.significanceOrder || 0)) // Case 6
-          : filtered.slice(0, maxPort); // Case 3
+        const toDisplay = filtered.slice(0, maxPort);
         setSelected(toDisplay);
         openSeriesInDisplay({
           dispatch: props.dispatch,
@@ -613,28 +620,8 @@ function AnnotationTable(props) {
         return;
       }
 
-      if (significant.length > 0) {
-        // Case 2: significant series, no pageOrder, non-mammogram — load directly, no Next/Prev.
-        props.dispatch(clearPageOrderSeries());
-        const toDisplay = significant.sort((a, b) => (a.significanceOrder || 0) - (b.significanceOrder || 0));
-        setSelected(toDisplay);
-        openSeriesInDisplay({
-          dispatch: props.dispatch,
-          navigate: props.switchToDisplay,
-          openSeries: gridOpenSeries,
-          series: toDisplay,
-          aimID,
-          existingData: getExistingData(selected),
-          onDefer: () => setShowSpinner(false),
-        });
-        return;
-      }
-
       if (isTeachingFile) {
-        seriesArr = await getSignificantSeriesData(selected);
-        if (seriesArr.length > 0) {
-          seriesArr = seriesArr.map(el => ({ ...el, patientID, studyUID, projectID, template }));
-        } else if (existingData && existingData.length <= maxPort) {
+        if (existingData && existingData.length <= maxPort) {
           seriesArr = existingData;
         } else if (existingData && existingData.length > maxPort) {
           seriesArr = existingData.slice(0, maxPort);

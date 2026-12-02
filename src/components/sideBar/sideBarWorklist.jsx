@@ -25,7 +25,7 @@ import { getSeries } from "../../services/seriesServices";
 import DeleteAlert from "../management/common/alertDeletionModal";
 import SelectSeriesModal from "../annotationsList/selectSerieModal";
 import { alertViewPortFull, clearSelection, changeActivePort, selectPatient, setSeriesData, clearGrid, setMammogramSeries, clearMammogramSeries, setPageOrderSeries, clearPageOrderSeries } from "../annotationsList/action";
-import { openSeriesInDisplay, isMammogramStudy, isDifferentStudyOpen, requestStudySwitch, resetForNewStudy } from "../common/openSeriesHelper";
+import { openSeriesInDisplay, isMammogramStudy, isDifferentStudyOpen, requestStudySwitch, resetForNewStudy, getSignificanceOrderedSeries } from "../common/openSeriesHelper";
 import { isSupportedModality, filterProjects, pseudo, generalizeDate } from "../../Utils/aid.js";
 // CSS import
 import "./style.css";
@@ -269,28 +269,29 @@ let seriesCallSent;
         return;
       }
 
-      if (isMammogramStudy(series)) {
-        // Case 3 (no significant) or Case 6 (significant, no pageOrder, MG).
+      // No pageOrder: show only the significant series in significance order on a
+      // single page (Prev/Next disabled). Covers both newer data (significanceOrder
+      // inline) and legacy teaching files (significance only on the endpoint).
+      const orderedFallback = await getSignificanceOrderedSeries(series, { projectID, patientID: subjectID, studyUID });
+      if (orderedFallback.length > 0) {
         props.dispatch(clearPageOrderSeries());
-        props.dispatch(setMammogramSeries(series, studyUID));
-        const toDisplay = significant.length > 0
-          ? significant.sort((a, b) => (a.significanceOrder || 0) - (b.significanceOrder || 0)) // Case 6
-          : series.slice(0, maxPort); // Case 3
+        props.dispatch(clearMammogramSeries());
         openSeriesInDisplay({
           dispatch: props.dispatch,
           navigate: () => props.history.push("/display"),
           openSeries: gridOpenSeries,
-          series: toDisplay,
+          series: orderedFallback,
           worklistID: props.match.params.wid,
           existingData: series,
         });
         return;
       }
 
-      if (significant.length > 0) {
-        // Case 2: significant, no pageOrder, non-MG — load directly, no Next/Prev.
+      if (isMammogramStudy(series)) {
+        // Genuine mammogram viewing (no significant series): paginate via Next/Prev.
         props.dispatch(clearPageOrderSeries());
-        const toDisplay = significant.sort((a, b) => (a.significanceOrder || 0) - (b.significanceOrder || 0));
+        props.dispatch(setMammogramSeries(series, studyUID));
+        const toDisplay = series.slice(0, maxPort);
         openSeriesInDisplay({
           dispatch: props.dispatch,
           navigate: () => props.history.push("/display"),

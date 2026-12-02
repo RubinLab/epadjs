@@ -3,6 +3,7 @@ import Modal from 'react-bootstrap/Modal';
 import { toast } from 'react-toastify';
 import { getSeries } from '../../services/seriesServices';
 import { setSignificantSeries } from '../../services/seriesServices';
+import { getSignificanceOrderedSeries } from '../common/openSeriesHelper';
 import { DISP_MODALITIES } from '../../constants';
 import './SeriesOrderModal.css';
 
@@ -62,8 +63,14 @@ export default function SeriesOrderModal({ show, onClose, onSaved, projectID, su
         return DISP_MODALITIES.includes(m);
       });
 
-      const ordered = seriesArr.filter(s => s.significanceOrder != null);
-      const unorderedArr = seriesArr.filter(s => s.significanceOrder == null);
+      // Use the shared no-pageOrder fallback so the grid is filled with the same
+      // significant series, in the same order, the display view shows. This also
+      // covers legacy teaching files whose significance lives only on the
+      // significantseries endpoint (no significanceOrder on the getSeries payload),
+      // which previously left the grid empty.
+      const ordered = await getSignificanceOrderedSeries(seriesArr, { projectID, patientID: subjectUID, studyUID });
+      const orderedUIDs = new Set(ordered.map(s => s.seriesUID));
+      const unorderedArr = seriesArr.filter(s => !orderedUIDs.has(s.seriesUID));
 
       // Track which initially-ordered series have a displayState
       ordered.forEach(s => { if (hasDisplayState(s)) initialWithState.current.add(s.seriesUID); });
