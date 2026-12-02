@@ -1,6 +1,15 @@
 import http from "./httpService";
 
+// In teaching mode, saved image state and layout are shared across all projects
+// by reading/writing them through a single "lite" project. Other modes keep the
+// original per-project behavior.
+function sharesStateAcrossProjects() {
+  return http.mode() === "teaching";
+}
+
 export function getSignificantSeries(projectId, subjectId, studyId) {
+  // Teaching mode shares image state/layout across projects via the "lite" project.
+  if (sharesStateAcrossProjects()) projectId = "lite";
   return http.get(
     http.apiUrl() + "/projects/" +
     encodeURIComponent(projectId) +
@@ -12,15 +21,21 @@ export function getSignificantSeries(projectId, subjectId, studyId) {
 
 export function getSeries(projectId, subjectId, studyId, forceDicomweb, fm) {
   console.log(" getSeries ---> ", fm);
-  const endpointProject = http.mode() === "lite" ?
-    http.apiUrl() + "/projects/lite/subjects/"
+  // Lite mode has always read from "lite". Teaching mode also reads from "lite"
+  // so the inline significanceOrder/displayState the series carry come from the
+  // shared bucket and are visible across all projects.
+  const useLite = http.mode() === "lite" || sharesStateAcrossProjects();
+  const endpointProject = useLite
+    ? http.apiUrl() + "/projects/lite/subjects/"
     : http.apiUrl() + "/projects/" + encodeURIComponent(projectId) + "/subjects/";
   let endPoint = endpointProject + encodeURIComponent(subjectId) + "/studies/" + encodeURIComponent(studyId) + "/series?&filterDSO=true";
   endPoint = forceDicomweb ? endPoint + "&forceDicomweb=true" : endPoint;
   return http.get(endPoint);
 }
 export function getImageIds(series) {
-  if (http.mode() === "lite") {
+  // Lite and teaching modes fetch images from the shared "lite" project so image
+  // state and layout stay consistent across all projects.
+  if (http.mode() === "lite" || sharesStateAcrossProjects()) {
     return http.get(
       http.apiUrl() +
       "/projects/lite/subjects/" +
@@ -201,6 +216,8 @@ export function getSingleSeries(projectId, subjectId, studyUID, seriesUID) {
 }
 
 export function setSignificantSeries(projectId, subjectId, studyUID, body, force) {
+  // Teaching mode shares image state/layout across projects via the "lite" project.
+  if (sharesStateAcrossProjects()) projectId = "lite";
   let url =
     http.apiUrl() +
     "/projects/" +
