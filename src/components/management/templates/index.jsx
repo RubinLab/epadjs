@@ -38,7 +38,8 @@ class Templates extends React.Component {
     templateName: '',
     templateUID: '',
     tempProjects: [],
-    tempProSelect: {}
+    tempProSelect: {},
+    popupAnchorEl: null
   };
 
   componentDidMount = async () => {
@@ -136,7 +137,8 @@ class Templates extends React.Component {
       selectedOne: {},
       templateUID: '',
       tempProjects: [],
-      tempProSelect: {}
+      tempProSelect: {},
+      popupAnchorEl: null
     });
   };
 
@@ -211,12 +213,13 @@ class Templates extends React.Component {
       });
   };
 
-  handleProjectClick = (templateUID, templateName, projects) => {
+  handleProjectClick = (templateUID, templateName, projects, anchorEl) => {
     this.setState({
       hasEditClicked: true,
       templateUID,
       templateName,
-      tempProjects: projects
+      tempProjects: projects,
+      popupAnchorEl: anchorEl
     });
   };
 
@@ -380,8 +383,13 @@ class Templates extends React.Component {
               data-for="template-project-relation"
               variant="primary"
               className="btn btn-sm btn-outline-light"
-              onClick={() =>
-                this.handleProjectClick(templateUID, templateName, projects)
+              onClick={e =>
+                this.handleProjectClick(
+                  templateUID,
+                  templateName,
+                  projects,
+                  e.currentTarget
+                )
               }
             >
               <BsList className="menu-clickable" />
@@ -492,6 +500,7 @@ class Templates extends React.Component {
           )}
           {hasEditClicked && (
             <EditTemplates
+              anchorEl={this.state.popupAnchorEl}
               projectList={projectList}
               onCancel={this.handleCancel}
               templateProjects={tempProjects}

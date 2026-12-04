@@ -43,7 +43,8 @@ class Users extends React.Component {
     clickedUserIndex: null,
     showPermissionEdit: false,
     errorMessage: '',
-    hasAddClicked: false
+    hasAddClicked: false,
+    popupAnchorEl: null
   };
 
   componentDidMount = () => {
@@ -292,7 +293,8 @@ class Users extends React.Component {
       hasDeleteAllClicked: false,
       hasDeleteSingleClicked: false,
       errorMessage: '',
-      hasAddClicked: false
+      hasAddClicked: false,
+      popupAnchorEl: null
     });
   };
 
@@ -448,7 +450,8 @@ class Users extends React.Component {
                 data-tip
                 data-for="users-projects"
                 className="btn btn-sm btn-outline-light"
-                onClick={() => {
+                onClick={e => {
+                  this.setState({ popupAnchorEl: e.currentTarget });
                   this.displayUserRoleEdit();
                   this.saveClickedUser(original);
                 }}
@@ -521,7 +524,8 @@ class Users extends React.Component {
                 data-tip
                 data-for="users-permission"
                 id={`permissions-${original.row.checkbox.username}`}
-                onClick={() => {
+                onClick={e => {
+                  this.setState({ popupAnchorEl: e.currentTarget });
                   this.displayUserPermissionEdit(original.index);
                   this.saveClickedUser(original);
                 }}
@@ -599,6 +603,7 @@ class Users extends React.Component {
           />
           {showRoleEdit && (
             <UserRoleEditForm
+              anchorEl={this.state.popupAnchorEl}
               onSubmit={this.updateUserRole}
               onSelect={this.getUserRole}
               onCancel={this.handleCancel}
@@ -608,6 +613,7 @@ class Users extends React.Component {
           )}
           {showPermissionEdit && (
             <UserPermissionEdit
+              anchorEl={this.state.popupAnchorEl}
               userPermission={data[clickedUserIndex].permissions}
               onSelect={this.getUserPermission}
               onCancel={this.handleCancel}

@@ -545,10 +545,11 @@ class WorkList extends React.Component {
                 className={`--commentCont ${className}`}
                 data-tip
                 data-for="worklist-dueDate"
-                onClick={async () => {
+                onClick={async e => {
                   await this.setState({
                     duedate: duedate,
-                    worklistId: workListID
+                    worklistId: workListID,
+                    popupAnchorEl: e.currentTarget
                   });
                   this.handleUpdateDueDate();
                 }}
@@ -752,6 +753,7 @@ class WorkList extends React.Component {
         )}
         {this.state.updateDueDate && (
           <UpdateDueDateModal
+            anchorEl={this.state.popupAnchorEl}
             onCancel={this.handleCancel}
             onSubmit={this.updateWorklist}
             onChange={this.handleFormInput}
@@ -769,7 +771,7 @@ class WorkList extends React.Component {
             onNewReqInfo={this.handleRequirementFormInput}
             error={this.state.error}
             templateMap={this.props.templateMap}
-            // anchorEl={this.state.popupAnchorEl}
+            anchorEl={this.state.popupAnchorEl}
           />
         )}
       </div>
