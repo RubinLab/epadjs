@@ -68,6 +68,7 @@ class Projects extends React.Component {
     projectIndex: null,
     userNameMap: {},
     isDeleting: false,
+    popupAnchorEl: null,
   };
 
   componentDidMount = () => {
@@ -298,6 +299,7 @@ class Projects extends React.Component {
       projectIndex: null,
       defaulttemplate: defTemp,
       isDeleting: false,
+      popupAnchorEl: null,
     });
   };
 
@@ -521,10 +523,11 @@ class Projects extends React.Component {
                 data-for="project-user-assign"
                 variant="primary"
                 className="btn btn-sm btn-outline-light"
-                onClick={() => {
+                onClick={e => {
                   this.handleClickUSerRoles(original.row.checkbox.id);
                   this.setState({
                     id: original.row.checkbox.id,
+                    popupAnchorEl: e.currentTarget,
                   });
                 }}
               >
@@ -577,7 +580,7 @@ class Projects extends React.Component {
               <div
                 data-tip
                 data-for="project-edit"
-                onClick={() => {
+                onClick={e => {
                   this.setState({
                     hasEditClicked: true,
                     id: original.row.checkbox.id,
@@ -586,6 +589,7 @@ class Projects extends React.Component {
                     type: original.row.checkbox.type,
                     projectIndex: original.index,
                     defaulttemplate: original.row.checkbox.defaultTemplate,
+                    popupAnchorEl: e.currentTarget,
                   });
                 }}
               >
@@ -677,6 +681,7 @@ class Projects extends React.Component {
         )}
         {this.state.hasEditClicked && (
           <ProjectEditingForm
+            anchorEl={this.state.popupAnchorEl}
             onType={this.handleFormInput}
             onSubmit={this.editProject}
             error={this.state.errorMessage}
@@ -692,6 +697,7 @@ class Projects extends React.Component {
         )}
         {this.state.hasUserRolesClicked && (
           <UserRoleEditingForm
+            anchorEl={this.state.popupAnchorEl}
             users={this.state.userRoles}
             onCancel={this.handleCancel}
             error={this.state.errorMessage}

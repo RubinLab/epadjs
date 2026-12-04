@@ -22,15 +22,29 @@ export function getSignificantSeries(projectId, subjectId, studyId) {
 export function getSeries(projectId, subjectId, studyId, forceDicomweb, fm) {
   console.log(" getSeries ---> ", fm);
   // Lite mode has always read from "lite". Teaching mode also reads from "lite"
-  // so the inline significanceOrder/displayState the series carry come from the
-  // shared bucket and are visible across all projects.
-  const useLite = http.mode() === "lite" || sharesStateAcrossProjects();
+  // so the inline significanceOrder/pageOrder/displayState the series carry (the
+  // saved view) come from the shared bucket and are visible across all projects.
+  const shareState = sharesStateAcrossProjects();
+  const useLite = http.mode() === "lite" || shareState;
   const endpointProject = useLite
     ? http.apiUrl() + "/projects/lite/subjects/"
     : http.apiUrl() + "/projects/" + encodeURIComponent(projectId) + "/subjects/";
   let endPoint = endpointProject + encodeURIComponent(subjectId) + "/studies/" + encodeURIComponent(studyId) + "/series?&filterDSO=true";
   endPoint = forceDicomweb ? endPoint + "&forceDicomweb=true" : endPoint;
-  return http.get(endPoint);
+  const request = http.get(endPoint);
+  // Teaching mode fetched the shared view from "lite", but the backend stamps
+  // projectID="lite" on each record. Restore the real projectID so downstream
+  // annotation (AIM) fetches stay scoped to the project the series belong to —
+  // only the saved view is shared, AIMs stick to their own project.
+  if (shareState && projectId) {
+    return request.then((res) => {
+      if (res && Array.isArray(res.data)) {
+        res.data = res.data.map((s) => (s ? { ...s, projectID: projectId } : s));
+      }
+      return res;
+    });
+  }
+  return request;
 }
 export function getImageIds(series) {
   // Lite and teaching modes fetch images from the shared "lite" project so image
