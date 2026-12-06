@@ -369,17 +369,18 @@ const AnnotationSearch = (props) => {
     };
   }, [handleTeachingFilesModal]);
 
-  useEffect(() => {
-    const checkAIRunning = async () => {
-      try {
-        const running = await getRunningPlugins();
-        setAiRunning(running.length > 0);
-      } catch {}
-    };
-    checkAIRunning();
-    const interval = setInterval(checkAIRunning, 10000);
-    return () => clearInterval(interval);
-  }, []);
+  // AI feature paused for this release
+  // useEffect(() => {
+  //   const checkAIRunning = async () => {
+  //     try {
+  //       const running = await getRunningPlugins();
+  //       setAiRunning(running.length > 0);
+  //     } catch {}
+  //   };
+  //   checkAIRunning();
+  //   const interval = setInterval(checkAIRunning, 10000);
+  //   return () => clearInterval(interval);
+  // }, []);
 
   const useDebouncedEffect = (effect, deps, delay) => {
     useEffect(() => {
@@ -1709,6 +1710,7 @@ const AnnotationSearch = (props) => {
             />
             {/* <button type="button" className="btn btn-sm" onClick={() => { setShowProjects(!showProjects) }}><BiDownload /><br />Copy to Project</button>
           {showProjects && (<Projects className='btn btn-sm worklist' onClose={() => { setShowProjects(false) }} />)} */}
+            {/* AI feature paused for this release
             <button
               type="button"
               className="btn btn-sm"
@@ -1718,6 +1720,7 @@ const AnnotationSearch = (props) => {
               <br />
               Run AI
             </button>
+            */}
             <button
               type="button"
               className="btn btn-sm"
@@ -1803,6 +1806,7 @@ const AnnotationSearch = (props) => {
               <span className="downloading-text" style={{ color: "#eaddb2" }}>Downloading…</span>
             )}
           </div>
+          {/* AI feature paused for this release
           {aiRunning && (
             <div
               className="ai-running-indicator"
@@ -1811,6 +1815,7 @@ const AnnotationSearch = (props) => {
               ● AI Running
             </div>
           )}
+          */}
         </div>
       </div>
       <table

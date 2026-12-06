@@ -734,15 +734,30 @@ class selectSerieModal extends React.Component {
               <div className="tf-ai-panel">
                 <div className="tf-ai-panel-header">AI Options</div>
                 <div className="tf-ai-panel-body">
-                  <label className="tf-run-ai-label">
+                  <label
+                    className="tf-run-ai-label"
+                    data-tip
+                    data-for="runAIComingSoon"
+                    style={{ cursor: "not-allowed", opacity: 0.6 }}
+                  >
                     <input
                       type="checkbox"
-                      checked={this.state.runAI}
-                      onChange={(e) => this.setState({ runAI: e.target.checked, selectedModel: "" })}
-                      style={{ marginRight: "0.5rem" }}
+                      checked={false}
+                      disabled
+                      readOnly
+                      style={{ marginRight: "0.5rem", cursor: "not-allowed" }}
                     />
                     Run AI
                   </label>
+                  <ReactTooltip
+                    id="runAIComingSoon"
+                    place="right"
+                    type="info"
+                    delayShow={100}
+                    clickable={false}
+                  >
+                    <span>{"Coming Soon"}</span>
+                  </ReactTooltip>
                   {this.state.runAI && (
                     <div className="tf-ai-collapsible">
                       <label className="tf-label">Select Model</label>
