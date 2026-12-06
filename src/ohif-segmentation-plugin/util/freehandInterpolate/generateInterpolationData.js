@@ -23,23 +23,42 @@ export default function (toolData, element) {
 
   const interpolationList = [];
 
+  // Set when a slice that needs interpolating can't be filled because one of
+  // its bounding slices holds more than one contour for this ROI. In that case
+  // _getBoundingPair returns undefined (it can't know which contour to use), so
+  // the fill is skipped. We surface this to the caller to warn the user instead
+  // of silently doing nothing.
+  let ambiguous = false;
+
   // Check if contours between the extent can be interpolated.
   for (let i = extent[0] + 1; i <= extent[1] - 1; i++) {
     if (_sliceNeedsInterpolating(ROIContourData, i)) {
       const contourPair = _getBoundingPair(i, extent, ROIContourData);
 
-      if (
-        contourPair &&
-        (contourPair[0] === sliceEdited || contourPair[1] === sliceEdited)
+      if (!contourPair) {
+        ambiguous = true;
+      } else if (
+        contourPair[0] === sliceEdited ||
+        contourPair[1] === sliceEdited
       ) {
         _appendinterpolationList(contourPair, interpolationList);
       }
     }
   }
 
+  // 1-based image numbers (matching the viewport's image # field) of every
+  // slice that holds more than one contour for this ROI - these are what make
+  // interpolation ambiguous, and what the user needs to clean up.
+  const multiContourImageNumbers = ROIContourData.reduce((acc, slice, idx) => {
+    if (slice.contours && slice.contours.length > 1) acc.push(idx + 1);
+    return acc;
+  }, []);
+
   return {
     ROIContourData,
     interpolationList,
+    ambiguous,
+    multiContourImageNumbers,
   };
 }
 
@@ -103,7 +122,15 @@ function _getROIContourData(imageIds, ROIContourUid) {
     } else {
       const contours = imageToolState.FreehandRoi3DTool.data.filter(
         (contour) => {
-          return contour.ROIContourUid === ROIContourUid;
+          // Ignore degenerate contours (a stray 1-2 point polygon from an
+          // accidental click): they have no area, aren't visible, and would
+          // otherwise make a single-polygon slice look ambiguous and block
+          // interpolation.
+          const numPoints =
+            contour.handles && contour.handles.points
+              ? contour.handles.points.length
+              : 0;
+          return contour.ROIContourUid === ROIContourUid && numPoints >= 3;
         }
       );
 

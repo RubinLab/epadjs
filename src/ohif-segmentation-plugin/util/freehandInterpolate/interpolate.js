@@ -2,6 +2,7 @@ import {
   globalImageIdSpecificToolStateManager,
   store,
 } from "cornerstone-tools";
+import { toast } from "react-toastify";
 
 import { Polygon } from "../classes/Polygon.js";
 import generateUID from "../generateUID.js";
@@ -18,10 +19,26 @@ const modules = store.modules;
  * @return {null}
  */
 export default function (toolData, element) {
-  const { ROIContourData, interpolationList } = generateInterpolationData(
-    toolData,
-    element
-  );
+  const {
+    ROIContourData,
+    interpolationList,
+    ambiguous,
+    multiContourImageNumbers,
+  } = generateInterpolationData(toolData, element);
+
+  // Nothing could be filled because a bounding slice has more than one contour
+  // for this ROI, so it's ambiguous which one to interpolate from. Warn the
+  // user instead of silently doing nothing, and point them at the exact slices.
+  if (ambiguous && interpolationList.length === 0) {
+    const where = multiContourImageNumbers.length
+      ? ` (image ${multiContourImageNumbers.join(", ")})`
+      : "";
+    toast.warn(
+      `Interpolation skipped: more than one contour for this ROI on the same slice${where}. Keep a single contour per slice, then redraw.`,
+      { position: "top-right", autoClose: 8000 }
+    );
+    return;
+  }
 
   for (let i = 0; i < interpolationList.length; i++) {
     if (interpolationList[i]) {
