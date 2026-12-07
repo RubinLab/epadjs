@@ -667,8 +667,10 @@ class DisplayView extends Component {
       window.dispatchEvent(evnt);
     }
     // i => info
+    // Ignore text-entry fields, but not the image scrollbar (a range input
+    // retains focus after scrolling, which would otherwise swallow shortcuts).
     if (
-      event.target.nodeName !== "INPUT" &&
+      (event.target.nodeName !== "INPUT" || event.target.type === "range") &&
       event.target.nodeName !== "TEXTAREA"
     ) {
       if (event.keyCode == 73 && event.ctrlKey) {
