@@ -32,10 +32,21 @@ export default class PanTool extends BaseTool {
 
     const translation = this._getTranslation(eventData);
 
-    // window.dispatchEvent( new CustomEvent("updateImageStatus", { detail: { type: 'pan', value: translation } }));
-
     this._applyTranslation(viewport, translation);
     external.cornerstone.setViewport(element, viewport);
+
+    // Persist the absolute translation (not the per-drag delta) so Save State can
+    // restore pan the same way it restores zoom/W-L. The restore side
+    // (CornerstoneViewport.onImageRendered) applies storedEntry.pan as an
+    // absolute viewport.translation.
+    window.dispatchEvent(
+      new CustomEvent('updateImageStatus', {
+        detail: {
+          type: 'pan',
+          value: { x: viewport.translation.x, y: viewport.translation.y },
+        },
+      })
+    );
   }
 
   _getTranslation(eventData) {

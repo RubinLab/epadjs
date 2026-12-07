@@ -48,9 +48,9 @@ export async function shareStudies(bodyArr) {
       document.body.removeChild(ta);
     }
 
-    const { count } = await contentPromise;
+    await contentPromise;
     toast.success(
-      `Copied ${count} ${count === 1 ? "study" : "studies"} to clipboard`,
+      "Copied case URLs to the clipboard",
       { position: "top-right", autoClose: 3000 }
     );
   } catch (err) {

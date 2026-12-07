@@ -683,7 +683,7 @@ class selectSerieModal extends React.Component {
           {isTeachingFile && (
             <>
               <div id="stella-beta-warning">
-              Enter metadata and select series.  For diagnosis you can use normal, abnormal or unlisted as needed.
+              Enter narrative or report for the case and add optional metadata using dropdown menus
               </div>
               <div id="questionaire" className="tf-form-layout">
                 <div id="narrative" className="tf-narrative-col">
