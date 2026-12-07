@@ -44,6 +44,7 @@ import {
   setPageOrderSeries,
   clearPageOrderSeries,
   clearMammogramSeries,
+  setMammogramSeries,
   storeAimSelectionAll
 } from "./components/annotationsList/action";
 import Worklist from "./components/sideBar/sideBarWorklist";
@@ -63,7 +64,7 @@ import { FaJoint } from "react-icons/fa";
 import { isSupportedModality } from "./Utils/aid.js";
 import { teachingFileTempCode } from './constants';
 import SelectSeriesModal from './components/annotationsList/selectSerieModal';
-import { openSeriesInDisplay, resetForNewStudy, isDifferentStudyOpen, requestStudySwitch } from './components/common/openSeriesHelper';
+import { openSeriesInDisplay, resetForNewStudy, isDifferentStudyOpen, requestStudySwitch, isMammogramStudy, getSignificanceOrderedSeries } from './components/common/openSeriesHelper';
 
 const messages = {
   noPatient: {
@@ -1447,19 +1448,81 @@ class App extends Component {
     this.setState({ leftMenuState: "closed" });
   }
 
+  // Opens the next worklist study. Mirrors sideBarWorklist.handleOpenClick so the
+  // "Next Study" button behaves like the initial worklist open: it tears down the
+  // previous study's pagination state (otherwise Prev/Next keeps paging the old
+  // study) and rebuilds it for the new one — pageOrder teaching files, significant
+  // series, and mammograms all route to the correct display path instead of the
+  // generic (maxPort-capped) selection modal.
   displayNextStudy = async (study, worklist) => {
     const { studyDescription } = study;
-    let series = await this.getSeriesData(study, 'display next study');
+    const rawSeries = await this.getSeriesData(study, 'display next study');
+    if (!rawSeries) return;
+    const series = rawSeries.filter(isSupportedModality);
     const maxPort = parseInt(sessionStorage.getItem("maxPort"));
-    if (series.length <= maxPort) {
-      // viewSelection(series);
-      // add - 1 logic if there is a worklist
-      this.displaySeries(study, worklist);
-    } else {
-      const openSeriesData = { series, studyName: studyDescription, worklistID: worklist }
-      this.setState({ showSeries: true, openSeriesData })
+
+    // Drop the previous study's pagination up front so Prev/Next can never page
+    // the old study (this is the bug the earlier fix missed on the modal path).
+    this.props.dispatch(clearPageOrderSeries());
+    this.props.dispatch(clearMammogramSeries());
+
+    const { projectID, studyUID } = study;
+    const patientID = study.patientID || study.subjectID;
+
+    // Tear down the old grid + per-viewport session state, then open. Called only
+    // on the paths that actually open, so the modal path keeps the current study
+    // visible behind the modal (and the user stays on /display) until they pick.
+    // resetForNewStudy also re-clears pagination, so cases that set new
+    // pageOrder/mammogram state reset first (skipReset) and set it before opening.
+    const open = (seriesArr, { skipReset = false } = {}) => {
+      if (!skipReset) resetForNewStudy(this.props.dispatch);
+      openSeriesInDisplay({
+        dispatch: this.props.dispatch,
+        navigate: () => this.props.history.push("/display"),
+        openSeries: [],
+        series: seriesArr,
+        worklistID: worklist,
+        existingData: series,
+        force: true,
+      });
+    };
+
+    const significant = series.filter(s => s.significanceOrder != null);
+    const hasPageOrder = significant.length > 0 && significant.some(s => s.pageOrder != null);
+
+    // Case 1: multi-page teaching file — load page 1, paginate the rest via Prev/Next.
+    if (hasPageOrder) {
+      resetForNewStudy(this.props.dispatch);
+      this.props.dispatch(setPageOrderSeries(significant));
+      const pageOne = significant
+        .filter(s => s.pageOrder === 1)
+        .sort((a, b) => (a.significanceOrder || 0) - (b.significanceOrder || 0));
+      open(pageOne.length > 0 ? pageOne : significant.slice(0, maxPort), { skipReset: true });
+      return;
     }
-    // setSeries(series);
+
+    // Case 2: significant series without pageOrder — show them all on one page.
+    const orderedFallback = await getSignificanceOrderedSeries(series, { projectID, patientID, studyUID });
+    if (orderedFallback.length > 0) {
+      open(orderedFallback);
+      return;
+    }
+
+    // Case 3: genuine mammogram study — paginate groups of maxPort via Prev/Next.
+    if (isMammogramStudy(series)) {
+      resetForNewStudy(this.props.dispatch);
+      this.props.dispatch(setMammogramSeries(series, studyUID));
+      open(series.slice(0, maxPort), { skipReset: true });
+      return;
+    }
+
+    // Case 4: regular study — open directly when it fits, else let the user pick.
+    if (series.length <= maxPort) {
+      open(series);
+    } else {
+      const openSeriesData = { series, studyName: studyDescription, worklistID: worklist };
+      this.setState({ showSeries: true, openSeriesData });
+    }
   }
 
 
