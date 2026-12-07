@@ -28,6 +28,7 @@ import {
   getSeries,
   getWadoImagePath
 } from "../../services/seriesServices";
+import { getStudiesOfWorklist } from "../../services/worklistServices";
 import RightsideBar from "../RightsideBar/RightsideBar";
 import ToolMenu from "../ToolMenu/ToolMenu";
 import { getMarkups, setMarkupsOfAimActive } from "../aimEditor/Helpers";
@@ -3774,27 +3775,37 @@ class DisplayView extends Component {
 
   openNextWLStudy = async (worklistID, studyUID) => {
     try {
+      // The user's drag-drop/sort order is cached per worklist in sortedListMap,
+      // but it's only written once the worklist's DragDropTable has rendered. When
+      // the study was opened before that ran (fast click, deep link, cleared
+      // session), fall back to the worklist's canonical order from the backend so
+      // Next Study still works instead of dead-ending on a toast.
       const sortedData = JSON.parse(sessionStorage.getItem("sortedListMap")) || {};
-      const filteredWorklist = sortedData[worklistID] || [];
-      
+      let filteredWorklist = sortedData[worklistID] || [];
+
       if (!filteredWorklist.length) {
-        toast.info("No sorted order found for this worklist", {
+        const { data } = await getStudiesOfWorklist(sessionStorage.getItem("username"), worklistID);
+        filteredWorklist = Array.isArray(data) ? data : [];
+      }
+
+      if (!filteredWorklist.length) {
+        toast.info("No studies found for this worklist", {
           position: "top-right",
           autoClose: 5000
         });
         return;
       }
-  
+
       const currentIndex = filteredWorklist.findIndex(st => st.studyUID === studyUID);
-  
+
       if (currentIndex === -1) {
-        toast.error("Current study not found in saved order", {
+        toast.error("Current study not found in the worklist", {
           position: "top-right",
           autoClose: 5000
         });
         return;
       }
-  
+
       if (currentIndex === filteredWorklist.length - 1) {
         toast.info("You reached the end of the worklist", {
           position: "top-right",
@@ -3802,7 +3813,14 @@ class DisplayView extends Component {
         });
         return;
       }
-  
+
+      // Only now that we are definitely opening the next study, reset the study-
+      // scoped UI (overlays, fusion, invert). Doing this here — not in the toolbar
+      // handler — keeps the current study intact when the above guards bail out.
+      this.props.dispatch(setAllOverlays(false));
+      window.dispatchEvent(new CustomEvent("unfuse"));
+      this.formInvertMap(false, null, null, true);
+
       // Move to next study
       this.props.displayNextStudy(filteredWorklist[currentIndex + 1], worklistID);
     } catch (error) {

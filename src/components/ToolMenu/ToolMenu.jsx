@@ -581,8 +581,13 @@ class ToolMenu extends Component {
       if (this.props.onShare) this.props.onShare();
       return;
     } else if (tool === 'next') {
+      // Don't tear down the grid here: openNextWLStudy may bail out (end of
+      // worklist, study not found) and must leave the current study open. When it
+      // does proceed, displayNextStudy owns the grid/pagination teardown and the
+      // study-scoped UI reset, so clearing here only caused a flash back to the
+      // worklist view before the next study loaded.
       this.props.openNextWLStudy(worklistID, studyUID);
-      this.closeAllActions();
+      return;
     }
     // else if (tool === "FreehandRoiTool") {
     //   this.selectFreehand();
