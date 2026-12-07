@@ -105,7 +105,10 @@ class selectSerieModal extends React.Component {
       this.semanticAnswers.createViewerWindow();
       this.props.completeLoading();
 
-      this.fetchAIModels();
+      // AI feature paused for this release — skip loading plugins/models.
+      // The Run AI checkbox is disabled, so these results are never used and
+      // the calls only fail/hang on servers without plugins configured.
+      // this.fetchAIModels();
     } // end teaching file related part
   };
 
