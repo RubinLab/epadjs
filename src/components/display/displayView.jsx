@@ -3177,8 +3177,20 @@ class DisplayView extends Component {
     }, 0);
   };
 
+  /**
+   * The worklist id of the currently open study, or null. Paginated series
+   * (mammogram/pageOrder) are rebuilt from mammogramSeries/pageOrderSeries, which
+   * don't carry worklistID, so page navigation must re-attach it from the live
+   * grid — otherwise the "Next Study" button loses track of the worklist.
+   */
+  getCurrentWorklistID = () => {
+    const s = (this.props.series || []).find(x => x && x.worklistID);
+    return s ? s.worklistID : null;
+  };
+
   handlePageOrderNext = () => {
     const { pageOrderSeries, currentPageOrder } = this.props;
+    const worklistID = this.getCurrentWorklistID();
     const nextPage = currentPageOrder + 1;
     const nextSeries = pageOrderSeries
       .filter(s => s.pageOrder === nextPage)
@@ -3194,6 +3206,7 @@ class DisplayView extends Component {
       navigate: () => {},
       openSeries: [],
       series: nextSeries,
+      worklistID,
       existingData: pageOrderSeries,
     });
     this.forceViewportRefresh();
@@ -3202,6 +3215,7 @@ class DisplayView extends Component {
   /** Clears the grid and loads the previous pageOrder page. */
   handlePageOrderPrev = () => {
     const { pageOrderSeries, currentPageOrder } = this.props;
+    const worklistID = this.getCurrentWorklistID();
     const prevPage = currentPageOrder - 1;
     if (prevPage < 1) return;
 
@@ -3218,6 +3232,7 @@ class DisplayView extends Component {
       navigate: () => {},
       openSeries: [],
       series: prevSeries,
+      worklistID,
       existingData: pageOrderSeries,
     });
     this.forceViewportRefresh();
@@ -3226,6 +3241,7 @@ class DisplayView extends Component {
   /** Clears the grid and loads the next group of MAMMO_PAGE_SIZE series. */
   handleMammoNext = () => {
     const { mammogramSeries, mammogramPageIndex } = this.props;
+    const worklistID = this.getCurrentWorklistID();
     const nextPage = mammogramPageIndex + 1;
     const pageSize = parseInt(maxPort);
     const start = nextPage * pageSize;
@@ -3241,6 +3257,7 @@ class DisplayView extends Component {
       navigate: () => {},
       openSeries: [],
       series: nextSeries,
+      worklistID,
       existingData: mammogramSeries,
     });
     this.forceViewportRefresh();
@@ -3249,6 +3266,7 @@ class DisplayView extends Component {
   /** Clears the grid and loads the previous group of MAMMO_PAGE_SIZE series. */
   handleMammoPrev = () => {
     const { mammogramSeries, mammogramPageIndex } = this.props;
+    const worklistID = this.getCurrentWorklistID();
     const prevPage = mammogramPageIndex - 1;
     if (prevPage < 0) return;
 
@@ -3265,6 +3283,7 @@ class DisplayView extends Component {
       navigate: () => {},
       openSeries: [],
       series: prevSeries,
+      worklistID,
       existingData: mammogramSeries,
     });
     this.forceViewportRefresh();
@@ -3775,6 +3794,17 @@ class DisplayView extends Component {
 
   openNextWLStudy = async (worklistID, studyUID) => {
     try {
+      // No worklist context (e.g. study opened outside a worklist) — nothing to
+      // step through. Guard before any backend call so we never request the
+      // worklist "null".
+      if (!worklistID) {
+        toast.info("This study isn't open from a worklist", {
+          position: "top-right",
+          autoClose: 5000
+        });
+        return;
+      }
+
       // The user's drag-drop/sort order is cached per worklist in sortedListMap,
       // but it's only written once the worklist's DragDropTable has rendered. When
       // the study was opened before that ran (fast click, deep link, cleared
