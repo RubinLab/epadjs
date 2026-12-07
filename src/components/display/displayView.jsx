@@ -258,6 +258,23 @@ class DisplayView extends Component {
       });
     }
     sessionStorage.setItem("invertMap", JSON.stringify(invertMap));
+
+    // Writing to sessionStorage alone does not repaint the canvas; the stored
+    // invert is only picked up on the next cornerstoneimagerendered event (scroll,
+    // tool change, reload). When the user clicks Invert, apply it to the viewport
+    // immediately so the change is visible right away.
+    if (buttonClicked) {
+      const enabled = cornerstone.getEnabledElements()[index];
+      if (enabled && enabled.element) {
+        const element = enabled.element;
+        const viewport = cornerstone.getViewport(element);
+        if (viewport) {
+          viewport.invert = !!invertMap[index];
+          cornerstone.setViewport(element, viewport);
+          cornerstone.updateImage(element);
+        }
+      }
+    }
   };
 
   setWwwc = (ww, wc) => {

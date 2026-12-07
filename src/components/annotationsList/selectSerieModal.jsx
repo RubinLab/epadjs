@@ -105,7 +105,10 @@ class selectSerieModal extends React.Component {
       this.semanticAnswers.createViewerWindow();
       this.props.completeLoading();
 
-      this.fetchAIModels();
+      // AI feature paused for this release — skip loading plugins/models.
+      // The Run AI checkbox is disabled, so these results are never used and
+      // the calls only fail/hang on servers without plugins configured.
+      // this.fetchAIModels();
     } // end teaching file related part
   };
 
@@ -683,7 +686,7 @@ class selectSerieModal extends React.Component {
           {isTeachingFile && (
             <>
               <div id="stella-beta-warning">
-              Enter metadata and select series.  For diagnosis you can use normal, abnormal or unlisted as needed.
+              Enter narrative or report for the case and add optional metadata using dropdown menus
               </div>
               <div id="questionaire" className="tf-form-layout">
                 <div id="narrative" className="tf-narrative-col">
@@ -734,15 +737,30 @@ class selectSerieModal extends React.Component {
               <div className="tf-ai-panel">
                 <div className="tf-ai-panel-header">AI Options</div>
                 <div className="tf-ai-panel-body">
-                  <label className="tf-run-ai-label">
+                  <label
+                    className="tf-run-ai-label"
+                    data-tip
+                    data-for="runAIComingSoon"
+                    style={{ cursor: "not-allowed", opacity: 0.6 }}
+                  >
                     <input
                       type="checkbox"
-                      checked={this.state.runAI}
-                      onChange={(e) => this.setState({ runAI: e.target.checked, selectedModel: "" })}
-                      style={{ marginRight: "0.5rem" }}
+                      checked={false}
+                      disabled
+                      readOnly
+                      style={{ marginRight: "0.5rem", cursor: "not-allowed" }}
                     />
                     Run AI
                   </label>
+                  <ReactTooltip
+                    id="runAIComingSoon"
+                    place="right"
+                    type="info"
+                    delayShow={100}
+                    clickable={false}
+                  >
+                    <span>{"Coming Soon"}</span>
+                  </ReactTooltip>
                   {this.state.runAI && (
                     <div className="tf-ai-collapsible">
                       <label className="tf-label">Select Model</label>
