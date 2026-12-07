@@ -22,7 +22,7 @@ const AssigneeDeletionWarning = ({
       enforceFocus
       restoreFocus={false}
     >
-      <Modal.Body style={{"background": "#444"}}>
+      <Modal.Body style={{"background": "#444", "color":"#e8eaed"}}>
         <div>
           <p>{`Worklist is going to be removed from ${
             allSelected ? "all of the assigned users!" : "the following assignee(s)!"
