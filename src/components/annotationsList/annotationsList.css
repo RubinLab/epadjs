@@ -561,7 +561,10 @@ th {
 .tf-dropdowns-col {
   flex: 3;
   min-width: 0;
-  overflow: hidden;
+  /* overflow must stay visible so the open dropdown menu of the last field
+     (Radiology Specialty) isn't clipped. Horizontal blow-out is already
+     contained by min-width:0 plus max-width:100% on the children below. */
+  overflow: visible;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -572,6 +575,16 @@ th {
 .tf-dropdowns-col textarea {
   max-width: 100%;
   box-sizing: border-box;
+}
+
+/* Keep the teaching Semantic UI dropdown menus opening downward and scrollable,
+   so the last field (Radiology Specialty) stays usable even when it is cramped
+   near the bottom of the modal. */
+#anatomy .ui.dropdown .menu,
+#diagnosis .ui.dropdown .menu,
+#speciality .ui.dropdown .menu {
+  max-height: 14rem;
+  overflow-y: auto;
 }
 
 /* The AimEditor parks a <div class="comment"> (containing a <label>Narrative</label>)

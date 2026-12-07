@@ -576,7 +576,12 @@ export var AimEditor = function (
     //uncomment below line for testing
     //self.mainButtonsDiv.innerHTML = "";
     //self.addButtons(self.mainButtonsDiv);
-    $('select[class^="ui dropdown"]').dropdown();
+    // Teaching-file dropdowns (incl. the last "Radiology Specialty" field) live
+    // in a cramped modal; force them downward so Semantic UI's auto-detection
+    // doesn't flip the menu upward into clipped/unreachable space.
+    $('select[class^="ui dropdown"]').dropdown(
+      isTeachingFlag ? { direction: "downward" } : {}
+    );
     $(".ui.accordion").accordion();
     self.checkShapes(self.runtimeUserShapes);
     // self.formCheckHandler(self.checkFormSaveReady());
